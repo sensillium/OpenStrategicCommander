@@ -15,6 +15,7 @@ src\StratComm.App\bin\Release\net10.0-windows\StratComm.exe [profile.json]
 ## Use
 
 - Each game can have its own profile. Pick one at the top, or make one with New or Copy. Changes are saved as you make them.
+- Choose the game a profile is for, and the profile loads whenever that game comes to the front. It stays loaded when you leave the game. The app has to be running.
 - The four groups are the keys used with no Shift button and with Shift 1, 2 or 3 held. The switch on the device selects one of three sets of those groups. The group in use is outlined.
 - Click a button in the window, then press the key you want. Right-click it to give the key a name or clear it.
 - A key stays down for as long as the device button does. Nothing is repeated or sequenced: one press is one key combination.

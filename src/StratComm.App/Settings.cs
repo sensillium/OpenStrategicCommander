@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace StratComm.App;
 
 /// <summary>Choices that belong to the app and not to a game.</summary>
-internal sealed record Settings(string? LastProfile = null, bool Controller = false)
+internal sealed record Settings(string? LastProfile = null, bool Controller = false, bool FollowGame = true)
 {
     public static readonly string Folder =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenStrategicCommander");

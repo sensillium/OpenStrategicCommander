@@ -16,19 +16,27 @@
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
-    <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,12" LastChildFill="False">
+    <StackPanel Grid.ColumnSpan="3" Margin="0,0,0,12">
+      <DockPanel LastChildFill="False">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <CheckBox x:Name="SendKeys" Content="Send keys" IsChecked="True" Checked="SendKeysChanged" Unchecked="SendKeysChanged"
                   ToolTip="Buttons with a key press it. Turn this off to send no keys at all." />
         <CheckBox x:Name="Controller" Content="Act as an Xbox controller" Margin="16,0,0,0" Checked="ControllerChanged" Unchecked="ControllerChanged"
                   ToolTip="Games see a controller. Buttons without a key become controller buttons." />
       </StackPanel>
-      <TextBlock Text="Profile" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <TextBlock Text="Profile" Width="42" VerticalAlignment="Center" Margin="0,0,8,0" />
       <ComboBox x:Name="Profiles" Width="200" SelectionChanged="ProfileChosen" AutomationProperties.Name="Profile" />
       <Button Content="New..." Margin="8,0,0,0" Click="NewClicked" />
       <Button Content="Copy..." Margin="8,0,0,0" Click="CopyClicked" ToolTip="Save this profile under another name" />
       <Button Content="Open file..." Margin="8,0,0,0" Click="OpenClicked" />
-    </DockPanel>
+      </DockPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+        <TextBlock Text="Game" Width="42" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <Button x:Name="GameButton" MinWidth="200" HorizontalContentAlignment="Left" Click="GameClicked" />
+        <CheckBox x:Name="FollowGame" Content="Load profiles when their game is in front" Margin="16,0,0,0"
+                  Checked="FollowGameChanged" Unchecked="FollowGameChanged" />
+      </StackPanel>
+    </StackPanel>
 
     <StackPanel Grid.Row="1">
       <Border Style="{StaticResource Card}">

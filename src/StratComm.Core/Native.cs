@@ -75,6 +75,20 @@ internal static class Native
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(int count, Input[] inputs, int size);
 
+    public const uint ProcessQueryLimitedInformation = 0x1000;
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern int GetWindowThreadProcessId(IntPtr window, out int processId);
+
+    [DllImport("kernel32.dll")]
+    public static extern SafeProcessHandle OpenProcess(uint access, bool inherit, int id);
+
+    [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode)]
+    public static extern bool QueryFullProcessImageName(SafeProcessHandle process, int flags, [Out] char[] name, ref int length);
+
     [DllImport("user32.dll", EntryPoint = "GetKeyNameTextW", CharSet = CharSet.Unicode)]
     public static extern int GetKeyNameText(int lParam, [Out] char[] buffer, int size);
 

@@ -21,6 +21,7 @@ public sealed class Profile
     public sealed record Entry(int Switch, ShiftKeys Shift, DeviceButton Button, KeyChord Chord, string? Name = null);
 
     private sealed record Document(
+        string? Game,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] TiltFile? Tilt,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] TwistFile? Twist,
         List<Entry>? Buttons);
@@ -35,6 +36,9 @@ public sealed class Profile
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] AxisOutput Output,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int DeadZone,
         bool Reverse, KeyChord? Left, KeyChord? Right);
+
+    /// <summary>Full path of the program this profile is for. A path, because different games can share a file name.</summary>
+    public string? Game { get; set; }
 
     public TiltSettings Tilt { get; set; } = new();
 
@@ -75,6 +79,7 @@ public sealed class Profile
     }
 
     public string ToJson() => JsonSerializer.Serialize(new Document(
+        Game,
         new TiltFile(Tilt.Output, Tilt.DeadZone, Tilt.ReverseX, Tilt.ReverseY, Tilt.Up, Tilt.Down, Tilt.Left, Tilt.Right),
         new TwistFile(Twist.Output, Twist.DeadZone, Twist.Reverse, Twist.Left, Twist.Right),
         _keys.Select(k => new Entry(k.Key.Item1.Switch, k.Key.Item1.Shift, k.Key.Item2, k.Value.Chord, k.Value.Name))
@@ -84,10 +89,10 @@ public sealed class Profile
     {
         // The first version of the app saved only the list of buttons.
         var document = json.AsSpan().TrimStart().StartsWith("[")
-            ? new Document(null, null, JsonSerializer.Deserialize<List<Entry>>(json, Json))
+            ? new Document(null, null, null, JsonSerializer.Deserialize<List<Entry>>(json, Json))
             : JsonSerializer.Deserialize<Document>(json, Json) ?? throw new JsonException("The profile is empty.");
 
-        var profile = new Profile();
+        var profile = new Profile { Game = document.Game };
         if (document.Tilt is { } tilt)
             profile.Tilt = new TiltSettings(tilt.Output, Limit(tilt.DeadZone), tilt.ReverseX, tilt.ReverseY, tilt.Up, tilt.Down, tilt.Left, tilt.Right);
         if (document.Twist is { } twist)

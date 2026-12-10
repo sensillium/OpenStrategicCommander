@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private readonly Mapper _mapper = new(new SendInputKeySender());
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly DispatcherTimer _saveSoon = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly DispatcherTimer _watchGame = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly Dictionary<(ShiftKeys Shift, DeviceButton Button), KeyTile> _tiles = [];
     private readonly Dictionary<DeviceButton, KeyTile> _directions = [];
     private readonly Dictionary<ShiftKeys, Border> _sets = [];
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
     private int _switch = 1;
     private bool _loading;
     private bool _closed;
+    private string? _inFront;
 
     public MainWindow(string? profilePath)
     {
@@ -54,8 +56,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         BuildButtons();
         BuildAxes();
+        FollowGame.IsChecked = _settings.FollowGame;
         _loading = false;
         _saveSoon.Tick += (_, _) => Save();
+        _watchGame.Tick += (_, _) => CheckGame();
 
         string[] candidates =
         [
@@ -82,6 +86,7 @@ public partial class MainWindow : Window
             Mapper.WarmUp();
             _device.Start();
             _refresh.Start();
+            _watchGame.Start();
             if (_settings.Controller) await SetController(true);
         };
     }
@@ -90,6 +95,7 @@ public partial class MainWindow : Window
     {
         _closed = true;
         _refresh.Stop();
+        _watchGame.Stop();
         if (_saveSoon.IsEnabled) Save();
         _mapper.Enabled = false;
         _device.Dispose();
@@ -237,6 +243,8 @@ public partial class MainWindow : Window
         TwistOutput.SelectedIndex = Array.FindIndex(TwistOutputs, o => o.Output == _profile.Twist.Output);
         TwistZone.Value = ToPercent(_profile.Twist.DeadZone);
         TwistReverse.IsChecked = _profile.Twist.Reverse;
+        GameButton.Content = _profile.Game is { } game ? IOPath.GetFileName(game) : "Choose...";
+        GameButton.ToolTip = _profile.Game ?? "Choose the game this profile is for";
         ShowZones();
         _loading = false;
         ShowKeys();
@@ -365,12 +373,18 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The saved profiles, plus the current one if it is kept somewhere else.</summary>
+    private List<string> ProfilePaths()
+    {
+        var paths = Directory.Exists(Settings.ProfileFolder) ? Directory.GetFiles(Settings.ProfileFolder, "*.json").ToList() : [];
+        if (!paths.Contains(_profilePath, StringComparer.OrdinalIgnoreCase)) paths.Add(_profilePath);
+        return paths;
+    }
+
     private void ListProfiles()
     {
         _loading = true;
-        var paths = Directory.Exists(Settings.ProfileFolder) ? Directory.GetFiles(Settings.ProfileFolder, "*.json").ToList() : [];
-        if (!paths.Contains(_profilePath, StringComparer.OrdinalIgnoreCase)) paths.Add(_profilePath);
-        var items = paths.Order(StringComparer.CurrentCultureIgnoreCase).Select(p => new ProfileItem(p)).ToList();
+        var items = ProfilePaths().Order(StringComparer.CurrentCultureIgnoreCase).Select(p => new ProfileItem(p)).ToList();
         Profiles.ItemsSource = items;
         Profiles.SelectedItem = items.First(p => p.Path.Equals(_profilePath, StringComparison.OrdinalIgnoreCase));
         _loading = false;
@@ -389,7 +403,12 @@ public partial class MainWindow : Window
 
     private void NewClicked(object sender, RoutedEventArgs e) => AddProfile("New profile", new Profile());
 
-    private void CopyClicked(object sender, RoutedEventArgs e) => AddProfile("Copy profile", Profile.FromJson(_profile.ToJson()));
+    private void CopyClicked(object sender, RoutedEventArgs e)
+    {
+        var copy = Profile.FromJson(_profile.ToJson());
+        copy.Game = null; // a game loads one profile, and that stays the original
+        AddProfile("Copy profile", copy);
+    }
 
     private void AddProfile(string title, Profile profile)
     {
@@ -408,6 +427,36 @@ public partial class MainWindow : Window
         }
         UseProfile(profile, path);
         Save();
+    }
+
+    private void GameClicked(object sender, RoutedEventArgs e)
+    {
+        var dialog = new GameDialog(this, _profile.Game);
+        if (dialog.ShowDialog() != true) return;
+        Change(p => p.Game = dialog.Game);
+        ShowProfile();
+    }
+
+    private void FollowGameChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _inFront = null;
+        _settings = _settings with { FollowGame = FollowGame.IsChecked == true };
+        _settings.Save();
+    }
+
+    /// <summary>
+    /// Loads a profile when its game comes to the front. Nothing changes on leaving the game,
+    /// and a profile picked by hand stays until a game with its own profile comes forward.
+    /// </summary>
+    private void CheckGame()
+    {
+        if (FollowGame.IsChecked != true || OwnedWindows.Count > 0) return;
+        if (Games.InFront() is not { } program || program == _inFront) return;
+        _inFront = program;
+        if (_saveSoon.IsEnabled) Save();
+        var path = Games.FindProfile(ProfilePaths(), program, _profilePath);
+        if (path is not null && !path.Equals(_profilePath, StringComparison.OrdinalIgnoreCase)) OpenProfile(path);
     }
 
     private void OpenClicked(object sender, RoutedEventArgs e)

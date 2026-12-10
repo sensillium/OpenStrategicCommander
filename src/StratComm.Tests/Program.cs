@@ -105,6 +105,26 @@ var old = Profile.FromJson("[{\"Switch\":2,\"Shift\":\"Shift1\",\"Button\":\"But
 Check("first version profile opens", new Binding(new KeyChord(a)), old[new Layer(2, ShiftKeys.Shift1), DeviceButton.Button3]);
 Check("leds show mapped buttons", new LedState(0x0005), copy.LedsFor(layer1));
 
+var folder = Directory.CreateTempSubdirectory("stratcomm-tests").FullName;
+string Store(string name, string? game)
+{
+    var path = Path.Combine(folder, name + ".json");
+    new Profile { Game = game }.Save(path);
+    return path;
+}
+var desktop = Store("Desktop", null);
+var first = Store("First", @"C:\Games\One\game.exe");
+var second = Store("Second", @"C:\Games\Two\game.exe");
+var variant = Store("Variant", @"C:\Games\One\game.exe");
+var broken = Path.Combine(folder, "Broken.json");
+File.WriteAllText(broken, "{ not a profile");
+string[] all = [broken, desktop, variant, second, first];
+Check("game finds its profile", first, Games.FindProfile(all, @"c:\games\one\GAME.exe", desktop));
+Check("same file name elsewhere is another game", second, Games.FindProfile(all, @"C:\Games\Two\game.exe", desktop));
+Check("chosen variant is kept", variant, Games.FindProfile(all, @"C:\Games\One\game.exe", variant));
+Check("unknown program has no profile", null, Games.FindProfile(all, @"C:\Windows\notepad.exe", desktop));
+Directory.Delete(folder, recursive: true);
+
 Console.WriteLine(failed == 0 ? "All tests passed." : $"{failed} test(s) failed.");
 return failed == 0 ? 0 : 1;
 
