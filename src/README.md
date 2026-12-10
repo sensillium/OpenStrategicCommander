@@ -9,13 +9,15 @@ Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```
 dotnet build src/StratComm.slnx -c Release
 dotnet run --project src/StratComm.Tests -c Release
-src\StratComm.App\bin\Release\net10.0-windows\StratComm.exe [profile.json]
+src\StratComm.App\bin\Release\net10.0-windows\StratComm.exe [profile.json] [--tray]
 ```
 
 ## Use
 
 - Each game can have its own profile. Pick one at the top, or make one with New or Copy. Changes are saved as you make them.
-- Choose the game a profile is for, and the profile loads whenever that game comes to the front. It stays loaded when you leave the game. The app has to be running.
+- Choose the game a profile is for, and the profile loads whenever that game comes to the front. It stays loaded when you leave the game.
+- Closing the window leaves the app running in the notification area. Click its icon to open it, or right-click and choose Exit.
+- "Start with Windows" is on to begin with and starts the app in the notification area when you sign in. Turn it off in the window.
 - The four groups are the keys used with no Shift button and with Shift 1, 2 or 3 held. The switch on the device selects one of three sets of those groups. The group in use is outlined.
 - Click a button in the window, then press the key you want. Right-click it to give the key a name or clear it.
 - A key stays down for as long as the device button does. Nothing is repeated or sequenced: one press is one key combination.

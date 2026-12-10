@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:StratComm.App"
-        Title="Strategic Commander" SizeToContent="Height" Width="1120" MinWidth="980"
+        Title="Strategic Commander" Icon="StratComm.ico" SizeToContent="Height" Width="1120" MinWidth="980"
         WindowStartupLocation="CenterScreen">
   <Grid Margin="16">
     <Grid.RowDefinitions>
@@ -35,6 +35,9 @@
         <Button x:Name="GameButton" MinWidth="200" HorizontalContentAlignment="Left" Click="GameClicked" />
         <CheckBox x:Name="FollowGame" Content="Load profiles when their game is in front" Margin="16,0,0,0"
                   Checked="FollowGameChanged" Unchecked="FollowGameChanged" />
+        <CheckBox x:Name="StartWithWindows" Content="Start with Windows" Margin="16,0,0,0"
+                  ToolTip="Starts in the notification area when you sign in"
+                  Checked="StartWithWindowsChanged" Unchecked="StartWithWindowsChanged" />
       </StackPanel>
     </StackPanel>
 

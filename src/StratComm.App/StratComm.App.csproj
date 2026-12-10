@@ -2,12 +2,18 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <!-- Only for the notification area icon, which WPF does not have. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>StratComm.ico</ApplicationIcon>
     <AssemblyName>StratComm</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- ThemeMode, which follows the Windows light or dark setting, is still marked experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Resource Include="StratComm.ico" />
     <ProjectReference Include="../StratComm.Core/StratComm.Core.csproj" />
   </ItemGroup>
 </Project>

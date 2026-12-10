@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -48,6 +49,7 @@ public partial class MainWindow : Window
     private int _switch = 1;
     private bool _loading;
     private bool _closed;
+    private bool _exiting;
     private string? _inFront;
 
     public MainWindow(string? profilePath)
@@ -57,6 +59,7 @@ public partial class MainWindow : Window
         BuildButtons();
         BuildAxes();
         FollowGame.IsChecked = _settings.FollowGame;
+        StartWithWindows.IsChecked = _settings.StartWithWindows;
         _loading = false;
         _saveSoon.Tick += (_, _) => Save();
         _watchGame.Tick += (_, _) => CheckGame();
@@ -80,15 +83,51 @@ public partial class MainWindow : Window
             if (state.Layer != before) _device.SetLeds(_mapper.Leds);
         };
         _refresh.Tick += (_, _) => ShowDevice();
+    }
 
-        Loaded += async (_, _) =>
-        {
-            Mapper.WarmUp();
-            _device.Start();
-            _refresh.Start();
-            _watchGame.Start();
-            if (_settings.Controller) await SetController(true);
-        };
+    public event Action<string>? ProfileChanged;
+
+    /// <summary>Raised the first time the window is closed to the notification area.</summary>
+    public event Action? HiddenFirstTime;
+
+    public string ProfileName => IOPath.GetFileNameWithoutExtension(_profilePath);
+
+    /// <summary>Starts the device. Separate from showing the window, which may stay hidden.</summary>
+    public async void Start()
+    {
+        if (_settings.StartWithWindows) StartUp.Set(true);
+        Mapper.WarmUp();
+        _device.Start();
+        _refresh.Start();
+        _watchGame.Start();
+        if (_settings.Controller) await SetController(true);
+    }
+
+    public void BringForward()
+    {
+        if (_closed) return;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>Closes for good. Closing the window in the usual way only hides it.</summary>
+    public void Exit()
+    {
+        _exiting = true;
+        Close();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_exiting) return;
+        e.Cancel = true;
+        Hide();
+        if (_settings.TrayHintShown) return;
+        _settings = _settings with { TrayHintShown = true };
+        _settings.Save();
+        HiddenFirstTime?.Invoke();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -178,6 +217,7 @@ public partial class MainWindow : Window
     /// <summary>Copies the latest device state to the window. Runs on a timer so drawing never delays input.</summary>
     private void ShowDevice()
     {
+        if (!IsVisible) return;
         bool connected = _device.IsConnected;
         var state = _mapper.State;
         Status.Text = connected ? "Device connected" : "Device not found. Plug it in and it will connect.";
@@ -437,6 +477,15 @@ public partial class MainWindow : Window
         ShowProfile();
     }
 
+    private void StartWithWindowsChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        bool on = StartWithWindows.IsChecked == true;
+        if (!StartUp.Set(on)) Warn("Windows did not allow the start-up setting to be changed.");
+        _settings = _settings with { StartWithWindows = on };
+        _settings.Save();
+    }
+
     private void FollowGameChanged(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -490,6 +539,7 @@ public partial class MainWindow : Window
         UpdatePad();
         ListProfiles();
         ShowProfile();
+        ProfileChanged?.Invoke(ProfileName);
     }
 
     private void Save()
@@ -526,7 +576,7 @@ public partial class MainWindow : Window
 
     private void Warn(string message)
     {
-        if (IsLoaded && !_closed) MessageBox.Show(this, message, "Strategic Commander", MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (IsVisible && !_closed) MessageBox.Show(this, message, "Strategic Commander", MessageBoxButton.OK, MessageBoxImage.Warning);
         else MessageBox.Show(message, "Strategic Commander", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }
