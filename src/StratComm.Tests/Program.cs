@@ -37,9 +37,9 @@ var a = new KeyCode(0x41, 0x1E, false);
 var b = new KeyCode(0x42, 0x30, false);
 var layer1 = new Layer(1, ShiftKeys.None);
 var profile = new Profile();
-profile[layer1, DeviceButton.Button1] = new KeyChord(a, Ctrl: true);
-profile[layer1, DeviceButton.Button2] = new KeyChord(b, Ctrl: true);
-profile[new Layer(1, ShiftKeys.Shift1), DeviceButton.Button1] = new KeyChord(b);
+profile[layer1, DeviceButton.Button1] = new Binding(new KeyChord(a, Ctrl: true), "Attack");
+profile[layer1, DeviceButton.Button2] = new Binding(new KeyChord(b, Ctrl: true));
+profile[new Layer(1, ShiftKeys.Shift1), DeviceButton.Button1] = new Binding(new KeyChord(b));
 
 var sent = new Recorder();
 var mapper = new Mapper(sent);
@@ -60,20 +60,49 @@ sent.Log.Clear();
 mapper.ReleaseAll();
 Check("release all", "-30", string.Join(" ", sent.Log));
 Check("late release is silent", "", Step(On(DeviceButton.None)));
-Check("mapped button is kept from controller", DeviceButton.None, mapper.Unmapped);
+Check("mapped button is kept from controller", PadButtons.None, mapper.Pad.Buttons);
 mapper.Enabled = false;
 Check("disabled sends nothing", "", Step(On(DeviceButton.Button1)));
-Check("disabled key goes to controller", DeviceButton.Button1, mapper.Unmapped);
+Check("disabled key goes to controller", PadButtons.A, mapper.Pad.Buttons);
 Step(On(DeviceButton.None));
-Check("controller button released", DeviceButton.None, mapper.Unmapped);
+Check("controller button released", PadButtons.None, mapper.Pad.Buttons);
 
-var pad = PadReport.From(new DeviceState(-512, -512, 511, DeviceButton.None, new Layer(1, ShiftKeys.Shift2)), DeviceButton.Button1 | DeviceButton.Plus);
-Check("controller report", new PadReport(PadButtons.A | PadButtons.Start, 0, 255, short.MinValue, short.MaxValue, short.MaxValue, 0), pad);
-Check("controller at rest", new PadReport(), PadReport.From(DeviceState.Idle, DeviceButton.None));
+var tilt = new TiltSettings(DeadZone: 0);
+var twist = new TwistSettings(DeadZone: 0);
+var pad = PadReport.From(new DeviceState(0, -512, 511, DeviceButton.None, new Layer(1, ShiftKeys.Shift2)), DeviceButton.Button1 | DeviceButton.Plus, tilt, twist);
+Check("controller report", new PadReport(PadButtons.A | PadButtons.Start, 0, 255, 0, short.MaxValue, short.MaxValue, 0), pad);
+Check("controller at rest", new PadReport(), PadReport.From(DeviceState.Idle, DeviceButton.None, new TiltSettings(), new TwistSettings()));
+short LeftX(int x, TiltSettings t) => PadReport.From(DeviceState.Idle with { X = x }, DeviceButton.None, t, twist).LeftX;
+Check("inside dead zone", (short)0, LeftX(100, new TiltSettings(DeadZone: 100)));
+Check("full tilt past dead zone", short.MaxValue, LeftX(511, new TiltSettings(DeadZone: 100)));
+Check("reversed tilt", (short)-short.MaxValue, LeftX(511, new TiltSettings(DeadZone: 100, ReverseX: true)));
+Check("tilt switched off", (short)0, LeftX(511, new TiltSettings(AxisOutput.Off)));
+
+var steer = new Profile
+{
+    Tilt = new TiltSettings(AxisOutput.Keys, 100, Up: new KeyChord(a), Right: new KeyChord(b)),
+    Twist = new TwistSettings(AxisOutput.Keys, 100, Left: new KeyChord(b, Ctrl: true)),
+};
+mapper.Enabled = true;
+mapper.SetProfile(steer);
+DeviceState Move(int x, int y, int turn = 0) => new(x, y, turn, DeviceButton.None, layer1);
+Check("small tilt sends nothing", "", Step(Move(60, 60)));
+Check("tilt away sends up", "+1E", Step(Move(0, -300)));
+Check("diagonal adds right", "+30", Step(Move(300, -300)));
+Check("edge of dead zone holds", "-30", Step(Move(0, -95)));
+Check("centre lets go", "-1E", Step(Move(0, 0)));
+Check("twist left", "+1D +30", Step(Move(0, 0, -200)));
+Check("controller ignores key axes", (short)0, mapper.Pad.RightX);
+Check("twist back", "-30 -1D", Step(Move(0, 0)));
 
 var copy = Profile.FromJson(profile.ToJson());
 Check("profile round trip", profile.ToJson(), copy.ToJson());
-Check("profile keeps chord", new KeyChord(a, Ctrl: true), copy[layer1, DeviceButton.Button1]);
+Check("profile keeps key and name", new Binding(new KeyChord(a, Ctrl: true), "Attack"), copy[layer1, DeviceButton.Button1]);
+Check("profile keeps tilt", steer.Tilt, Profile.FromJson(steer.ToJson()).Tilt);
+steer.Twist = new TwistSettings(DeadZone: 0);
+Check("profile keeps zero dead zone", steer.Twist, Profile.FromJson(steer.ToJson()).Twist);
+var old = Profile.FromJson("[{\"Switch\":2,\"Shift\":\"Shift1\",\"Button\":\"Button3\",\"Chord\":{\"Key\":{\"VirtualKey\":65,\"ScanCode\":30}}}]");
+Check("first version profile opens", new Binding(new KeyChord(a)), old[new Layer(2, ShiftKeys.Shift1), DeviceButton.Button3]);
 Check("leds show mapped buttons", new LedState(0x0005), copy.LedsFor(layer1));
 
 Console.WriteLine(failed == 0 ? "All tests passed." : $"{failed} test(s) failed.");

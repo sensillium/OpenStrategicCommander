@@ -3,7 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace StratComm.Core;
 
-/// <summary>The keys given to each button on each layer.</summary>
+/// <summary>A key given to a button, with an optional name such as "Inventory".</summary>
+public sealed record Binding(KeyChord Chord, string? Name = null);
+
+/// <summary>Everything the device does in one game: a key for each button on each layer, plus tilt and twist.</summary>
 public sealed class Profile
 {
     private static readonly JsonSerializerOptions Json = new()
@@ -13,11 +16,31 @@ public sealed class Profile
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private readonly Dictionary<(Layer, DeviceButton), KeyChord> _keys = [];
+    private readonly Dictionary<(Layer, DeviceButton), Binding> _keys = [];
 
-    public sealed record Entry(int Switch, ShiftKeys Shift, DeviceButton Button, KeyChord Chord);
+    public sealed record Entry(int Switch, ShiftKeys Shift, DeviceButton Button, KeyChord Chord, string? Name = null);
 
-    public KeyChord? this[Layer layer, DeviceButton button]
+    private sealed record Document(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] TiltFile? Tilt,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] TwistFile? Twist,
+        List<Entry>? Buttons);
+
+    // The dead zone is always written, because 0 is a real choice and would otherwise be left out.
+    private sealed record TiltFile(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] AxisOutput Output,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int DeadZone,
+        bool ReverseX, bool ReverseY, KeyChord? Up, KeyChord? Down, KeyChord? Left, KeyChord? Right);
+
+    private sealed record TwistFile(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] AxisOutput Output,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int DeadZone,
+        bool Reverse, KeyChord? Left, KeyChord? Right);
+
+    public TiltSettings Tilt { get; set; } = new();
+
+    public TwistSettings Twist { get; set; } = new();
+
+    public Binding? this[Layer layer, DeviceButton button]
     {
         get => _keys.GetValueOrDefault((layer, button));
         set
@@ -27,7 +50,19 @@ public sealed class Profile
         }
     }
 
-    /// <summary>Lights every button that does something on this layer.</summary>
+    /// <summary>The key for a button, or for a tilt or twist direction, which are the same on every layer.</summary>
+    public KeyChord? KeyFor(Layer layer, DeviceButton button) => button switch
+    {
+        DeviceButton.TiltUp => Tilt.Up,
+        DeviceButton.TiltDown => Tilt.Down,
+        DeviceButton.TiltLeft => Tilt.Left,
+        DeviceButton.TiltRight => Tilt.Right,
+        DeviceButton.TwistLeft => Twist.Left,
+        DeviceButton.TwistRight => Twist.Right,
+        _ => this[layer, button]?.Chord,
+    };
+
+    /// <summary>Lights every button that has a key on this layer.</summary>
     public LedState LedsFor(Layer layer)
     {
         var leds = new LedState();
@@ -39,19 +74,32 @@ public sealed class Profile
         return leds;
     }
 
-    public string ToJson() => JsonSerializer.Serialize(
-        _keys.Select(k => new Entry(k.Key.Item1.Switch, k.Key.Item1.Shift, k.Key.Item2, k.Value))
-            .OrderBy(e => e.Switch).ThenBy(e => e.Shift).ThenBy(e => e.Button), Json);
+    public string ToJson() => JsonSerializer.Serialize(new Document(
+        new TiltFile(Tilt.Output, Tilt.DeadZone, Tilt.ReverseX, Tilt.ReverseY, Tilt.Up, Tilt.Down, Tilt.Left, Tilt.Right),
+        new TwistFile(Twist.Output, Twist.DeadZone, Twist.Reverse, Twist.Left, Twist.Right),
+        _keys.Select(k => new Entry(k.Key.Item1.Switch, k.Key.Item1.Shift, k.Key.Item2, k.Value.Chord, k.Value.Name))
+            .OrderBy(e => e.Switch).ThenBy(e => e.Shift).ThenBy(e => e.Button).ToList()), Json);
 
     public static Profile FromJson(string json)
     {
+        // The first version of the app saved only the list of buttons.
+        var document = json.AsSpan().TrimStart().StartsWith("[")
+            ? new Document(null, null, JsonSerializer.Deserialize<List<Entry>>(json, Json))
+            : JsonSerializer.Deserialize<Document>(json, Json) ?? throw new JsonException("The profile is empty.");
+
         var profile = new Profile();
-        foreach (var e in JsonSerializer.Deserialize<List<Entry>>(json, Json) ?? [])
+        if (document.Tilt is { } tilt)
+            profile.Tilt = new TiltSettings(tilt.Output, Limit(tilt.DeadZone), tilt.ReverseX, tilt.ReverseY, tilt.Up, tilt.Down, tilt.Left, tilt.Right);
+        if (document.Twist is { } twist)
+            profile.Twist = new TwistSettings(twist.Output, Limit(twist.DeadZone), twist.Reverse, twist.Left, twist.Right);
+        foreach (var e in document.Buttons ?? [])
         {
             if (e?.Chord is null) throw new JsonException("A profile entry has no key.");
-            profile[new Layer(e.Switch, e.Shift), e.Button] = e.Chord;
+            profile[new Layer(e.Switch, e.Shift), e.Button] = new Binding(e.Chord, e.Name);
         }
         return profile;
+
+        static int Limit(int deadZone) => Math.Clamp(deadZone, 0, AxisMath.Max - 1);
     }
 
     public static Profile Load(string path) => FromJson(File.ReadAllText(path));

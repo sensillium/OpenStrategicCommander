@@ -14,6 +14,14 @@ public enum DeviceButton
     Plus = 0x040,
     Minus = 0x080,
     Record = 0x100,
+
+    // Not real buttons: tilt and twist count as these when they are set to send keys.
+    TiltUp = 0x200,
+    TiltDown = 0x400,
+    TiltLeft = 0x800,
+    TiltRight = 0x1000,
+    TwistLeft = 0x2000,
+    TwistRight = 0x4000,
 }
 
 [Flags]

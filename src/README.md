@@ -14,11 +14,14 @@ src\StratComm.App\bin\Release\net10.0-windows\StratComm.exe [profile.json]
 
 ## Use
 
-- Buttons 1-6, +, - and Record can each have a different key for every switch position and combination of Shift buttons.
-- Click a button in the window, then press the key you want. Changes are saved straight away.
-- A key stays down for as long as the device button does.
-- Lit buttons have a key on the current layer.
-- Profiles are kept in `%APPDATA%\OpenStrategicCommander` unless you save them elsewhere.
+- Each game can have its own profile. Pick one at the top, or make one with New or Copy. Changes are saved as you make them.
+- The four groups are the keys used with no Shift button and with Shift 1, 2 or 3 held. The switch on the device selects one of three sets of those groups. The group in use is outlined.
+- Click a button in the window, then press the key you want. Right-click it to give the key a name or clear it.
+- A key stays down for as long as the device button does. Nothing is repeated or sequenced: one press is one key combination.
+- Lit buttons on the device have a key in the group in use.
+- Tilt and twist can each move a controller stick, press keys, or do nothing. Tilt presses two keys at once on the diagonals.
+- The dead zone is how far you can move before anything happens.
+- Profiles are kept in `%APPDATA%\OpenStrategicCommander\Profiles`.
 - If a game runs as administrator, run this app as administrator too. Windows blocks key input from a normal app to an elevated one.
 
 ### Controller output
@@ -27,15 +30,15 @@ src\StratComm.App\bin\Release\net10.0-windows\StratComm.exe [profile.json]
 
 | Device | Controller |
 | --- | --- |
-| Tilt | Left stick |
-| Twist | Right stick, left and right |
+| Tilt, when set to Left stick | Left stick |
+| Twist, when set to Right stick | Right stick, left and right |
 | 1, 2, 3, 4 | A, B, X, Y |
 | 5, 6 | Left and right bumper |
 | +, - | Start, Back |
 | Shift 1, Shift 2, Shift 3 | Left trigger, right trigger, left stick click |
 | Record | Right stick click |
 
-A button that has a key on the current layer sends the key instead. Turn off "Send keys" to send every button to the controller and no keys at all.
+A button that has a key on the current layer sends the key instead. Turn off "Send keys" to send every button to the controller and no keys at all, including keys set for tilt and twist.
 
 ## Device protocol
 

@@ -28,7 +28,7 @@ public readonly record struct PadReport(
     /// Tilt is the left stick and twist is the right stick's X axis. Shift 1 and 2 are the triggers.
     /// Only buttons in <paramref name="buttons"/> are included, so those that send a key can be left out.
     /// </summary>
-    public static PadReport From(DeviceState state, DeviceButton buttons)
+    public static PadReport From(DeviceState state, DeviceButton buttons, TiltSettings tilt, TwistSettings twist)
     {
         var pad = PadButtons.None;
         if (buttons.HasFlag(DeviceButton.Button1)) pad |= PadButtons.A;
@@ -43,17 +43,23 @@ public readonly record struct PadReport(
         var shift = state.Layer.Shift;
         if (shift.HasFlag(ShiftKeys.Shift3)) pad |= PadButtons.LeftStick;
 
+        var left = (X: (short)0, Y: (short)0);
+        if (tilt.Output == AxisOutput.Controller)
+        {
+            var (x, y) = AxisMath.Orient(state, tilt);
+            left = AxisMath.Stick(x, y, tilt.DeadZone);
+        }
+        short right = twist.Output == AxisOutput.Controller ? AxisMath.Stick(AxisMath.Orient(state, twist), 0, twist.DeadZone).X : (short)0;
+
         return new PadReport(
             pad,
             shift.HasFlag(ShiftKeys.Shift1) ? (byte)255 : (byte)0,
             shift.HasFlag(ShiftKeys.Shift2) ? (byte)255 : (byte)0,
-            Scale(state.X),
-            Scale(-state.Y), // the device counts away from you as negative, a controller as positive
-            Scale(state.Twist),
+            left.X,
+            left.Y,
+            right,
             0);
     }
-
-    private static short Scale(int value) => (short)Math.Clamp(value < 0 ? value * 64 : value * 32767 / 511, short.MinValue, short.MaxValue);
 }
 
 /// <summary>

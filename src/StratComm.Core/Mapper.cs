@@ -18,12 +18,13 @@ public sealed class Mapper(IKeySender sender)
     private DeviceState _state = DeviceState.Idle;
     private bool _enabled = true;
     private DeviceButton _unmapped;
+    private DeviceButton _pressed;
     private long _sends, _totalTicks, _maxTicks;
 
     public DeviceState State { get { lock (_gate) return _state; } }
 
-    /// <summary>Buttons held down that did not send a key, for use by a virtual controller.</summary>
-    public DeviceButton Unmapped { get { lock (_gate) return _unmapped; } }
+    /// <summary>The controller report for the current state. Buttons that sent a key are left out.</summary>
+    public PadReport Pad { get { lock (_gate) return PadReport.From(_state, _unmapped, _profile.Tilt, _profile.Twist); } }
 
     /// <summary>When false, buttons send nothing. Turning it off releases held keys.</summary>
     public bool Enabled
@@ -59,9 +60,10 @@ public sealed class Mapper(IKeySender sender)
         lock (_gate) _profile = profile;
     }
 
-    public void SetKey(Layer layer, DeviceButton button, KeyChord? chord)
+    /// <summary>Changes the current profile while no key press is being handled.</summary>
+    public void Edit(Action<Profile> change)
     {
-        lock (_gate) _profile[layer, button] = chord;
+        lock (_gate) change(_profile);
     }
 
     /// <summary>Accepts the state at connection without treating held buttons as new presses.</summary>
@@ -72,6 +74,7 @@ public sealed class Mapper(IKeySender sender)
             ReleaseAllLocked();
             _unmapped = DeviceButton.None;
             _state = state;
+            _pressed = state.Pressed;
         }
     }
 
@@ -79,20 +82,22 @@ public sealed class Mapper(IKeySender sender)
     {
         lock (_gate)
         {
-            var changed = state.Pressed ^ _state.Pressed;
+            var pressed = state.Pressed | AxisMath.Directions(state, _profile.Tilt, _profile.Twist, _pressed);
+            var changed = pressed ^ _pressed;
+            _pressed = pressed;
             _state = state;
             if (changed == DeviceButton.None) return;
 
             foreach (var button in Buttons)
             {
                 if ((changed & button) == 0) continue;
-                if ((state.Pressed & button) == 0)
+                if ((pressed & button) == 0)
                 {
                     Release(button);
                     _unmapped &= ~button;
                 }
-                else if (_enabled && _profile[state.Layer, button] is { } chord) Press(button, chord);
-                else _unmapped |= button;
+                else if (_enabled && _profile.KeyFor(state.Layer, button) is { } chord) Press(button, chord);
+                else _unmapped |= button & state.Pressed;
             }
             if (_events.Count == 0) return;
 
@@ -117,7 +122,7 @@ public sealed class Mapper(IKeySender sender)
     {
         var f24 = new KeyCode(0x87, 0x76, false);
         var mapper = new Mapper(new NullKeySender());
-        mapper.SetKey(DeviceState.Idle.Layer, DeviceButton.Button1, new KeyChord(f24, Ctrl: true));
+        mapper.Edit(p => p[DeviceState.Idle.Layer, DeviceButton.Button1] = new Binding(new KeyChord(f24, Ctrl: true)));
         mapper.Process(DeviceState.Idle with { Pressed = DeviceButton.Button1 }, Stopwatch.GetTimestamp());
         mapper.Process(DeviceState.Idle, Stopwatch.GetTimestamp());
         new SendInputKeySender().Send([(f24, false)]);
