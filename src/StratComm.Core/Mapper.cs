@@ -17,9 +17,13 @@ public sealed class Mapper(IKeySender sender)
     private Profile _profile = new();
     private DeviceState _state = DeviceState.Idle;
     private bool _enabled = true;
+    private DeviceButton _unmapped;
     private long _sends, _totalTicks, _maxTicks;
 
     public DeviceState State { get { lock (_gate) return _state; } }
+
+    /// <summary>Buttons held down that did not send a key, for use by a virtual controller.</summary>
+    public DeviceButton Unmapped { get { lock (_gate) return _unmapped; } }
 
     /// <summary>When false, buttons send nothing. Turning it off releases held keys.</summary>
     public bool Enabled
@@ -66,6 +70,7 @@ public sealed class Mapper(IKeySender sender)
         lock (_gate)
         {
             ReleaseAllLocked();
+            _unmapped = DeviceButton.None;
             _state = state;
         }
     }
@@ -81,8 +86,13 @@ public sealed class Mapper(IKeySender sender)
             foreach (var button in Buttons)
             {
                 if ((changed & button) == 0) continue;
-                if ((state.Pressed & button) == 0) Release(button);
+                if ((state.Pressed & button) == 0)
+                {
+                    Release(button);
+                    _unmapped &= ~button;
+                }
                 else if (_enabled && _profile[state.Layer, button] is { } chord) Press(button, chord);
+                else _unmapped |= button;
             }
             if (_events.Count == 0) return;
 

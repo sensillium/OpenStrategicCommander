@@ -21,7 +21,21 @@ src\StratComm.App\bin\Release\net10.0-windows\StratComm.exe [profile.json]
 - Profiles are kept in `%APPDATA%\OpenStrategicCommander` unless you save them elsewhere.
 - If a game runs as administrator, run this app as administrator too. Windows blocks key input from a normal app to an elevated one.
 
-Tilt and twist are shown but not sent anywhere yet.
+### Controller output
+
+"Act as an Xbox controller" makes Windows and games see a virtual Xbox 360 controller. It needs the ViGEmBus driver, which other software such as Sunshine installs.
+
+| Device | Controller |
+| --- | --- |
+| Tilt | Left stick |
+| Twist | Right stick, left and right |
+| 1, 2, 3, 4 | A, B, X, Y |
+| 5, 6 | Left and right bumper |
+| +, - | Start, Back |
+| Shift 1, Shift 2, Shift 3 | Left trigger, right trigger, left stick click |
+| Record | Right stick click |
+
+A button that has a key on the current layer sends the key instead. Turn off "Send keys" to send every button to the controller and no keys at all.
 
 ## Device protocol
 

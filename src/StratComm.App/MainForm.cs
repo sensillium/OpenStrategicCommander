@@ -7,7 +7,9 @@ internal sealed class MainForm : Form
 {
     private static readonly string DataFolder =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenStrategicCommander");
-    private static readonly string LastProfileFile = Path.Combine(DataFolder, "last-profile.txt");
+    private static readonly string SettingsFile = Path.Combine(DataFolder, "settings.json");
+
+    private sealed record Settings(string? LastProfile = null, bool Controller = false);
 
     private static readonly (DeviceButton Button, string Name)[] Names =
     [
@@ -24,11 +26,15 @@ internal sealed class MainForm : Form
     private readonly Label _timing = new() { AutoSize = true };
     private readonly CheckBox _follow = new() { Text = "Follow the device", Checked = true, AutoSize = true };
     private readonly CheckBox _send = new() { Text = "Send keys", Checked = true, AutoSize = true };
+    private readonly CheckBox _controller = new() { Text = "Act as an Xbox controller", AutoSize = true };
     private readonly RadioButton[] _switch = new RadioButton[3];
     private readonly CheckBox[] _shift = new CheckBox[3];
     private readonly Dictionary<DeviceButton, Button> _buttons = [];
     private readonly (Label Value, AxisBar Bar)[] _axes = new (Label, AxisBar)[3];
 
+    private readonly Lock _padGate = new();
+    private VirtualController? _pad;
+    private Settings _settings = ReadSettings();
     private Profile _profile = new();
     private string _profilePath;
     private Layer _layer = new(1, ShiftKeys.None);
@@ -36,7 +42,7 @@ internal sealed class MainForm : Form
 
     public MainForm(string? profilePath)
     {
-        _profilePath = profilePath ?? ReadLastProfile() ?? Path.Combine(DataFolder, "default.json");
+        _profilePath = profilePath ?? (File.Exists(_settings.LastProfile) ? _settings.LastProfile : null) ?? Path.Combine(DataFolder, "default.json");
 
         AutoScaleMode = AutoScaleMode.Font;
         AutoSize = true;
@@ -46,16 +52,18 @@ internal sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BuildLayout();
 
-        _device.Connected += state => { _mapper.Reset(state); _device.SetLeds(_mapper.Leds); };
-        _device.Disconnected += _mapper.ReleaseAll;
+        _device.Connected += state => { _mapper.Reset(state); _device.SetLeds(_mapper.Leds); UpdatePad(state); };
+        _device.Disconnected += () => { _mapper.Reset(DeviceState.Idle); UpdatePad(DeviceState.Idle); };
         _device.StateReceived += (state, arrived) =>
         {
             var before = _mapper.State.Layer;
             _mapper.Process(state, arrived);
+            UpdatePad(state);
             if (state.Layer != before) _device.SetLeds(_mapper.Leds);
         };
         _refresh.Tick += (_, _) => ShowDevice();
         _send.CheckedChanged += (_, _) => _mapper.Enabled = _send.Checked;
+        _controller.CheckedChanged += async (_, _) => await ControllerToggled();
     }
 
     protected override void OnLoad(EventArgs e)
@@ -65,6 +73,7 @@ internal sealed class MainForm : Form
         Mapper.WarmUp();
         _device.Start();
         _refresh.Start();
+        _controller.Checked = _settings.Controller;
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -72,6 +81,7 @@ internal sealed class MainForm : Form
         _refresh.Stop();
         _mapper.Enabled = false;
         _device.Dispose();
+        DetachPad()?.Dispose();
         base.OnFormClosed(e);
     }
 
@@ -121,7 +131,7 @@ internal sealed class MainForm : Form
         }
 
         var top = Row();
-        top.Controls.AddRange([_status, _send]);
+        top.Controls.AddRange([_status, _send, _controller]);
         var page = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(12) };
         page.Controls.AddRange([top, layers, shifts, grid, axes, _timing]);
         Controls.Add(page);
@@ -241,8 +251,7 @@ internal sealed class MainForm : Form
         try
         {
             _profile.Save(_profilePath);
-            Directory.CreateDirectory(DataFolder);
-            File.WriteAllText(LastProfileFile, Path.GetFullPath(_profilePath));
+            SaveSettings(_settings with { LastProfile = Path.GetFullPath(_profilePath) });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -260,16 +269,70 @@ internal sealed class MainForm : Form
         }
     }
 
-    private static string? ReadLastProfile()
+    private static Settings ReadSettings()
     {
         try
         {
-            var path = File.ReadAllText(LastProfileFile).Trim();
-            return File.Exists(path) ? path : null;
+            return JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsFile)) ?? new Settings();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new Settings();
+        }
+    }
+
+    private void SaveSettings(Settings settings)
+    {
+        _settings = settings;
+        Directory.CreateDirectory(DataFolder);
+        File.WriteAllText(SettingsFile, JsonSerializer.Serialize(settings));
+    }
+
+    private async Task ControllerToggled()
+    {
+        _controller.Enabled = false;
+        bool on = _controller.Checked;
+        string? error = null;
+        // Plugging in can take a second, so it is kept off the window thread.
+        var pad = on ? await Task.Run(() => VirtualController.TryCreate(out error)) : null;
+        if (IsDisposed)
+        {
+            pad?.Dispose();
+            return;
+        }
+        DetachPad()?.Dispose();
+        lock (_padGate) _pad = pad;
+        UpdatePad(_mapper.State);
+        _controller.Enabled = true;
+
+        if (on && pad is null)
+        {
+            _controller.Checked = false;
+            MessageBox.Show(this, error, "Strategic Commander", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        try
+        {
+            if (_settings.Controller != on) SaveSettings(_settings with { Controller = on });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return null;
+            // Only the choice for next time is lost.
+        }
+    }
+
+    private void UpdatePad(DeviceState state)
+    {
+        lock (_padGate) _pad?.Submit(PadReport.From(state, _mapper.Unmapped));
+    }
+
+    private VirtualController? DetachPad()
+    {
+        lock (_padGate)
+        {
+            var pad = _pad;
+            _pad = null;
+            return pad;
         }
     }
 }

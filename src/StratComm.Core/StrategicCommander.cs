@@ -128,7 +128,8 @@ public sealed class StrategicCommander : IDisposable
     private bool TryOpen(out DeviceState initial)
     {
         initial = DeviceState.Idle;
-        if (FindDevicePath() is not { } path) return false;
+        Native.HidD_GetHidGuid(out var hid);
+        if (Native.FindDevicePath(hid, HardwareId) is not { } path) return false;
 
         // Two handles: Windows serialises calls on one synchronous handle, so a light update
         // on the reading handle would wait until the next input report arrived.
@@ -163,39 +164,6 @@ public sealed class StrategicCommander : IDisposable
             _featureHandle?.Dispose();
             _readHandle = null;
             _featureHandle = null;
-        }
-    }
-
-    private static string? FindDevicePath()
-    {
-        Native.HidD_GetHidGuid(out var hid);
-        var set = Native.SetupDiGetClassDevs(ref hid, IntPtr.Zero, IntPtr.Zero, Native.DigcfPresent | Native.DigcfDeviceInterface);
-        if (set == new IntPtr(-1)) return null;
-        try
-        {
-            var item = new Native.DeviceInterfaceData { Size = Marshal.SizeOf<Native.DeviceInterfaceData>() };
-            for (int i = 0; Native.SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref hid, i, ref item); i++)
-            {
-                Native.SetupDiGetDeviceInterfaceDetail(set, ref item, IntPtr.Zero, 0, out int size, IntPtr.Zero);
-                if (size <= 0) continue;
-                var detail = Marshal.AllocHGlobal(size);
-                try
-                {
-                    Marshal.WriteInt32(detail, 8); // sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W) on x64
-                    if (!Native.SetupDiGetDeviceInterfaceDetail(set, ref item, detail, size, out _, IntPtr.Zero)) continue;
-                    var path = Marshal.PtrToStringUni(detail + 4);
-                    if (path?.Contains(HardwareId, StringComparison.OrdinalIgnoreCase) == true) return path;
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(detail);
-                }
-            }
-            return null;
-        }
-        finally
-        {
-            Native.SetupDiDestroyDeviceInfoList(set);
         }
     }
 }

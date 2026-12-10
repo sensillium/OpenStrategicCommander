@@ -60,8 +60,16 @@ sent.Log.Clear();
 mapper.ReleaseAll();
 Check("release all", "-30", string.Join(" ", sent.Log));
 Check("late release is silent", "", Step(On(DeviceButton.None)));
+Check("mapped button is kept from controller", DeviceButton.None, mapper.Unmapped);
 mapper.Enabled = false;
 Check("disabled sends nothing", "", Step(On(DeviceButton.Button1)));
+Check("disabled key goes to controller", DeviceButton.Button1, mapper.Unmapped);
+Step(On(DeviceButton.None));
+Check("controller button released", DeviceButton.None, mapper.Unmapped);
+
+var pad = PadReport.From(new DeviceState(-512, -512, 511, DeviceButton.None, new Layer(1, ShiftKeys.Shift2)), DeviceButton.Button1 | DeviceButton.Plus);
+Check("controller report", new PadReport(PadButtons.A | PadButtons.Start, 0, 255, short.MinValue, short.MaxValue, short.MaxValue, 0), pad);
+Check("controller at rest", new PadReport(), PadReport.From(DeviceState.Idle, DeviceButton.None));
 
 var copy = Profile.FromJson(profile.ToJson());
 Check("profile round trip", profile.ToJson(), copy.ToJson());

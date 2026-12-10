@@ -58,9 +58,56 @@ internal static class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool CancelIoEx(SafeFileHandle file, IntPtr overlapped);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PadRequest
+    {
+        public uint Size;
+        public uint Serial;
+        public PadReport Report;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool DeviceIoControl(SafeFileHandle device, uint code, uint[] request, int size, IntPtr output, int outputSize, out int returned, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool DeviceIoControl(SafeFileHandle device, uint code, ref PadRequest request, int size, IntPtr output, int outputSize, out int returned, IntPtr overlapped);
+
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(int count, Input[] inputs, int size);
 
     [DllImport("user32.dll", EntryPoint = "GetKeyNameTextW", CharSet = CharSet.Unicode)]
     public static extern int GetKeyNameText(int lParam, [Out] char[] buffer, int size);
+
+    /// <summary>Finds a connected device of the given type, optionally one whose path contains some text.</summary>
+    public static string? FindDevicePath(Guid type, string? contains)
+    {
+        var set = SetupDiGetClassDevs(ref type, IntPtr.Zero, IntPtr.Zero, DigcfPresent | DigcfDeviceInterface);
+        if (set == new IntPtr(-1)) return null;
+        try
+        {
+            var item = new DeviceInterfaceData { Size = Marshal.SizeOf<DeviceInterfaceData>() };
+            for (int i = 0; SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref type, i, ref item); i++)
+            {
+                SetupDiGetDeviceInterfaceDetail(set, ref item, IntPtr.Zero, 0, out int size, IntPtr.Zero);
+                if (size <= 0) continue;
+                var detail = Marshal.AllocHGlobal(size);
+                try
+                {
+                    Marshal.WriteInt32(detail, 8); // sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W) on x64
+                    if (!SetupDiGetDeviceInterfaceDetail(set, ref item, detail, size, out _, IntPtr.Zero)) continue;
+                    var path = Marshal.PtrToStringUni(detail + 4);
+                    if (path is not null && (contains is null || path.Contains(contains, StringComparison.OrdinalIgnoreCase))) return path;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(detail);
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            SetupDiDestroyDeviceInfoList(set);
+        }
+    }
 }
