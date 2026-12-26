@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="StratComm.App/StratComm.App.csproj" />
   <Project Path="StratComm.Core/StratComm.Core.csproj" />
+  <Project Path="StratComm.Linux/StratComm.Linux.csproj" />
   <Project Path="StratComm.Tests/StratComm.Tests.csproj" />
 </Solution>

@@ -123,6 +123,35 @@ Check("game finds its profile", first, Games.FindProfile(all, @"c:\games\one\GAM
 Check("same file name elsewhere is another game", second, Games.FindProfile(all, @"C:\Games\Two\game.exe", desktop));
 Check("chosen variant is kept", variant, Games.FindProfile(all, @"C:\Games\One\game.exe", variant));
 Check("unknown program has no profile", null, Games.FindProfile(all, @"C:\Windows\notepad.exe", desktop));
+
+// Linux key codes. The scan codes are what profiles made on Windows hold.
+Check("letter keeps its number", (ushort)30, LinuxKeys.ToLinux(a));
+Check("extended arrow", (ushort)103, LinuxKeys.ToLinux(new KeyCode(0x26, 0x48, true)));
+Check("number pad 8 is not an arrow", (ushort)72, LinuxKeys.ToLinux(new KeyCode(0x68, 0x48, false)));
+Check("pause", (ushort)119, LinuxKeys.ToLinux(new KeyCode(0x13, 0x45, false)));
+Check("num lock", (ushort)69, LinuxKeys.ToLinux(new KeyCode(0x90, 0x45, true)));
+Check("right ctrl from Windows", (ushort)97, LinuxKeys.ToLinux(new KeyCode(0x11, 0x1D, true)));
+Check("key without a scan code", (ushort)114, LinuxKeys.ToLinux(new KeyCode(0xAE, 0, false)));
+Check("unknown key is not sent", null, LinuxKeys.ToLinux(new KeyCode(0xFF, 0x7F, false)));
+Check("every Linux key survives a profile", "", string.Join(" ", LinuxKeys.All.Where(c => LinuxKeys.ToLinux(LinuxKeys.FromLinux(c)!.Value) != c)));
+Check("modifiers match combinations", (KeyCode.Ctrl, KeyCode.Shift, KeyCode.Alt, KeyCode.Win), (LinuxKeys.FromLinux(29)!.Value, LinuxKeys.FromLinux(42)!.Value, LinuxKeys.FromLinux(56)!.Value, LinuxKeys.FromLinux(125)!.Value));
+Check("key name", "Page Up", LinuxKeys.NameOf(new KeyCode(0x21, 0x49, true)));
+
+if (OperatingSystem.IsLinux())
+{
+    var library = Directory.CreateDirectory(Path.Combine(folder, "library")).FullName;
+    var game = Path.Combine(library, "Game.exe");
+    File.WriteAllText(game, "");
+    var drives = Directory.CreateDirectory(Path.Combine(folder, "prefix", "dosdevices")).FullName;
+    Directory.CreateSymbolicLink(Path.Combine(drives, "s:"), library);
+    Directory.CreateSymbolicLink(Path.Combine(folder, "link"), library);
+    string? Environment(string name) => name == "WINEPREFIX" ? Path.Combine(folder, "prefix") : null;
+    Check("wine system drive", game, LinuxGames.ToLinuxPath("Z:" + game.Replace('/', '\\'), Environment));
+    Check("wine other drive", game, LinuxGames.ToLinuxPath(@"S:\Game.exe", Environment));
+    Check("links are followed", game, LinuxGames.ToLinuxPath("Z:" + Path.Combine(folder, "link", "Game.exe"), Environment));
+    Check("wine unknown drive", @"Q:\Game.exe", LinuxGames.ToLinuxPath(@"Q:\Game.exe", Environment));
+    Check("program of a process", LinuxGames.RealPath(System.Environment.ProcessPath!), LinuxGames.PathOf(System.Environment.ProcessId));
+}
 Directory.Delete(folder, recursive: true);
 
 Console.WriteLine(failed == 0 ? "All tests passed." : $"{failed} test(s) failed.");

@@ -1,17 +1,14 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
 
 namespace StratComm.Core;
 
 /// <summary>
-/// Connection to a Strategic Commander through the HID driver built into Windows.
+/// Connection to a Strategic Commander through the HID driver built into Windows or Linux.
 /// Reports are delivered on a dedicated high-priority thread; lights are written from another thread,
 /// so a slow light update can never hold up input.
 /// </summary>
 public sealed class StrategicCommander : IDisposable
 {
-    private const string HardwareId = "vid_045e&pid_0033";
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(2);
 
     private readonly ManualResetEvent _stop = new(false);
@@ -19,8 +16,7 @@ public sealed class StrategicCommander : IDisposable
     private readonly Thread _reader;
     private readonly Thread _ledWriter;
     private readonly Lock _gate = new();
-    private SafeFileHandle? _readHandle;
-    private SafeFileHandle? _featureHandle;
+    private IHidLink? _link;
     private LedState _leds;
 
     /// <summary>Raised on the reader thread when the device is opened, with its current state.</summary>
@@ -33,6 +29,9 @@ public sealed class StrategicCommander : IDisposable
     public event Action<DeviceState, long>? StateReceived;
 
     public bool IsConnected { get; private set; }
+
+    /// <summary>True when the device is plugged in but the system does not let this user open it.</summary>
+    public bool AccessDenied { get; private set; }
 
     public StrategicCommander()
     {
@@ -67,7 +66,7 @@ public sealed class StrategicCommander : IDisposable
             {
                 lock (_gate)
                 {
-                    if (_readHandle is { IsClosed: false }) Native.CancelIoEx(_readHandle, IntPtr.Zero);
+                    _link?.CancelRead();
                 }
             } while (!_reader.Join(20));
         }
@@ -84,7 +83,7 @@ public sealed class StrategicCommander : IDisposable
             Connected?.Invoke(initial);
             _ledsChanged.Set();
 
-            while (!_stop.WaitOne(0) && Native.ReadFile(_readHandle!, buffer, buffer.Length, out int read, IntPtr.Zero))
+            while (!_stop.WaitOne(0) && _link!.Read(buffer, out int read))
             {
                 long arrived = Stopwatch.GetTimestamp();
                 if (DeviceState.TryParse(buffer.AsSpan(0, read), out var state)) StateReceived?.Invoke(state, arrived);
@@ -104,20 +103,19 @@ public sealed class StrategicCommander : IDisposable
 
     private void WriteLeds(LedState? value)
     {
-        SafeFileHandle? handle;
+        IHidLink? link;
         LedState leds;
         lock (_gate)
         {
-            handle = _featureHandle;
+            link = _link;
             leds = value ?? _leds;
         }
-        if (handle is null) return;
+        if (link is null) return;
         try
         {
             // Outside the lock, because the input thread takes it in SetLeds.
             var report = leds.ToFeatureReport();
-            if (!Native.HidD_SetFeature(handle, report, report.Length))
-                Trace.WriteLine($"Setting lights failed: {Marshal.GetLastPInvokeError()}");
+            if (!link.SetFeature(report, out int error)) Trace.WriteLine($"Setting lights failed: {error}");
         }
         catch (ObjectDisposedException)
         {
@@ -128,30 +126,16 @@ public sealed class StrategicCommander : IDisposable
     private bool TryOpen(out DeviceState initial)
     {
         initial = DeviceState.Idle;
-        Native.HidD_GetHidGuid(out var hid);
-        if (Native.FindDevicePath(hid, HardwareId) is not { } path) return false;
-
-        // Two handles: Windows serialises calls on one synchronous handle, so a light update
-        // on the reading handle would wait until the next input report arrived.
-        var read = Native.CreateFile(path, Native.GenericRead, Native.ShareReadWrite, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
-        var feature = Native.CreateFile(path, Native.GenericRead | Native.GenericWrite, Native.ShareReadWrite, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
-        if (read.IsInvalid || feature.IsInvalid)
-        {
-            read.Dispose();
-            feature.Dispose();
-            return false;
-        }
+        var result = OperatingSystem.IsWindows() ? WindowsHidLink.TryOpen(out var link) : HidrawLink.TryOpen(out link);
+        AccessDenied = result == HidOpenResult.Denied;
+        if (link is null) return false;
 
         // The device only reports changes, so ask for the switch position it is in now.
         var report = new byte[DeviceState.ReportLength];
         report[0] = DeviceState.ReportId;
-        if (Native.HidD_GetInputReport(feature, report, report.Length)) DeviceState.TryParse(report, out initial);
+        if (link.GetInput(report)) DeviceState.TryParse(report, out initial);
 
-        lock (_gate)
-        {
-            _readHandle = read;
-            _featureHandle = feature;
-        }
+        lock (_gate) _link = link;
         return true;
     }
 
@@ -160,10 +144,8 @@ public sealed class StrategicCommander : IDisposable
         if (_stop.WaitOne(0)) WriteLeds(default(LedState));
         lock (_gate)
         {
-            _readHandle?.Dispose();
-            _featureHandle?.Dispose();
-            _readHandle = null;
-            _featureHandle = null;
+            _link?.Dispose();
+            _link = null;
         }
     }
 }

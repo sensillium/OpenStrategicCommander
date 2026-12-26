@@ -11,7 +11,9 @@ public readonly record struct KeyCode(ushort VirtualKey, ushort ScanCode, bool E
     public static readonly KeyCode Alt = new(0xA4, 0x38, false);
     public static readonly KeyCode Win = new(0x5B, 0x5B, true);
 
-    public override string ToString()
+    public override string ToString() => OperatingSystem.IsWindows() ? WindowsName() : LinuxKeys.NameOf(this);
+
+    private string WindowsName()
     {
         if (VirtualKey is >= 0x7C and <= 0x87) return $"F{VirtualKey - 0x7C + 13}"; // Windows has no names for F13 to F24
         var buffer = new char[64];

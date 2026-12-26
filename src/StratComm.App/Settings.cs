@@ -7,7 +7,7 @@ namespace StratComm.App;
 internal sealed record Settings(string? LastProfile = null, bool Controller = false, bool FollowGame = true, bool StartWithWindows = true, bool TrayHintShown = false)
 {
     public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenStrategicCommander");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "OpenStrategicCommander");
     public static readonly string ProfileFolder = Path.Combine(Folder, "Profiles");
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
 

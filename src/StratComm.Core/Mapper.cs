@@ -40,7 +40,7 @@ public sealed class Mapper(IKeySender sender)
         }
     }
 
-    /// <summary>Time from a report arriving to Windows accepting its key press.</summary>
+    /// <summary>Time from a report arriving to the system accepting its key press.</summary>
     public (long Count, double AverageMs, double MaxMs) Timing
     {
         get
@@ -116,16 +116,16 @@ public sealed class Mapper(IKeySender sender)
 
     /// <summary>
     /// Runs the press path once so the first real press does not wait for it to be compiled (about 15 ms).
-    /// The only thing sent to Windows is the release of F24, which is not down.
+    /// The only thing sent is the release of F24, which is not down.
     /// </summary>
-    public static void WarmUp()
+    public static void WarmUp(IKeySender sender)
     {
         var f24 = new KeyCode(0x87, 0x76, false);
         var mapper = new Mapper(new NullKeySender());
         mapper.Edit(p => p[DeviceState.Idle.Layer, DeviceButton.Button1] = new Binding(new KeyChord(f24, Ctrl: true)));
         mapper.Process(DeviceState.Idle with { Pressed = DeviceButton.Button1 }, Stopwatch.GetTimestamp());
         mapper.Process(DeviceState.Idle, Stopwatch.GetTimestamp());
-        new SendInputKeySender().Send([(f24, false)]);
+        sender.Send([(f24, false)]);
     }
 
     private sealed class NullKeySender : IKeySender

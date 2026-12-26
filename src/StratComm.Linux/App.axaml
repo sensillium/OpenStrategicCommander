@@ -1,0 +1,118 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StratComm.App.App"
+             Name="Strategic Commander"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <SolidColorBrush x:Key="Accent" Color="{DynamicResource SystemAccentColor}" />
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Page" Color="#F3F3F3" />
+          <SolidColorBrush x:Key="CardFill" Color="#FBFBFB" />
+          <SolidColorBrush x:Key="CardLine" Color="#E2E2E2" />
+          <SolidColorBrush x:Key="TileFill" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="Text" Color="#1B1B1B" />
+          <SolidColorBrush x:Key="TextSecondary" Color="#5F5F5F" />
+          <SolidColorBrush x:Key="TextFaint" Color="#767676" />
+          <SolidColorBrush x:Key="DeadZone" Color="#D0D0D0" />
+          <SolidColorBrush x:Key="Good" Color="#0F7B0F" />
+          <SolidColorBrush x:Key="Caution" Color="#9D5D00" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Page" Color="#202020" />
+          <SolidColorBrush x:Key="CardFill" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="CardLine" Color="#3D3D3D" />
+          <SolidColorBrush x:Key="TileFill" Color="#353535" />
+          <SolidColorBrush x:Key="Text" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextSecondary" Color="#C5C5C5" />
+          <SolidColorBrush x:Key="TextFaint" Color="#9A9A9A" />
+          <SolidColorBrush x:Key="DeadZone" Color="#5A5A5A" />
+          <SolidColorBrush x:Key="Good" Color="#6CCB5F" />
+          <SolidColorBrush x:Key="Caution" Color="#FCE100" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{DynamicResource Page}" />
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="Border.set">
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="Margin" Value="4" />
+    </Style>
+    <Style Selector="Border.set.active">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="{DynamicResource TileFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Margin" Value="2" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.tile.down /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Background" Value="{DynamicResource DeadZone}" />
+    </Style>
+    <Style Selector="Button.tile:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+      <Setter Property="Background" Value="{DynamicResource CardFill}" />
+    </Style>
+    <Style Selector="Button.tile TextBlock.name">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+    </Style>
+    <Style Selector="Button.tile TextBlock.action">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFaint}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Button.tile.assigned TextBlock.action">
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.tile Ellipse.light">
+      <Setter Property="Fill" Value="{DynamicResource Accent}" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.tile.assigned Ellipse.light">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Ellipse.status">
+      <Setter Property="Fill" Value="{DynamicResource Caution}" />
+    </Style>
+    <Style Selector="Ellipse.status.connected">
+      <Setter Property="Fill" Value="{DynamicResource Good}" />
+    </Style>
+  </Application.Styles>
+</Application>

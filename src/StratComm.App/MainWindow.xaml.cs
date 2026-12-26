@@ -31,8 +31,10 @@ public partial class MainWindow : Window
     private static readonly (AxisOutput Output, string Text)[] TwistOutputs =
         [(AxisOutput.Controller, "Right stick"), (AxisOutput.Keys, "Keys"), (AxisOutput.Off, "Nothing")];
 
+    private static readonly SendInputKeySender Keys = new();
+
     private readonly StrategicCommander _device = new();
-    private readonly Mapper _mapper = new(new SendInputKeySender());
+    private readonly Mapper _mapper = new(Keys);
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly DispatcherTimer _saveSoon = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer _watchGame = new() { Interval = TimeSpan.FromMilliseconds(500) };
@@ -96,7 +98,7 @@ public partial class MainWindow : Window
     public async void Start()
     {
         if (_settings.StartWithWindows) StartUp.Set(true);
-        Mapper.WarmUp();
+        Mapper.WarmUp(Keys);
         _device.Start();
         _refresh.Start();
         _watchGame.Start();
