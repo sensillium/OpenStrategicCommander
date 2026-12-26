@@ -1,0 +1,100 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:StratComm.App"
+        x:Class="StratComm.App.MainWindow"
+        Title="Strategic Commander" SizeToContent="Height" Width="1120" MinWidth="980"
+        WindowStartupLocation="CenterScreen">
+  <Grid Margin="16" ColumnDefinitions="340,12,*" RowDefinitions="Auto,*,Auto,Auto">
+    <StackPanel Grid.ColumnSpan="3" Margin="0,0,0,12" Spacing="8">
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
+          <CheckBox x:Name="SendKeys" Content="Send keys" IsChecked="True"
+                    ToolTip.Tip="Buttons with a key press it. Turn this off to send no keys at all." />
+          <CheckBox x:Name="Controller" Content="Act as an Xbox controller"
+                    ToolTip.Tip="Games see a controller. Buttons without a key become controller buttons." />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="Profile" Width="46" VerticalAlignment="Center" />
+          <ComboBox x:Name="Profiles" Width="200" AutomationProperties.Name="Profile" />
+          <Button x:Name="NewButton" Content="New..." />
+          <Button x:Name="CopyButton" Content="Copy..." ToolTip.Tip="Save this profile under another name" />
+          <Button x:Name="OpenButton" Content="Open file..." />
+        </StackPanel>
+      </DockPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="Game" Width="46" VerticalAlignment="Center" />
+        <Button x:Name="GameButton" MinWidth="200" />
+        <CheckBox x:Name="FollowGame" Content="Load profiles when their game is in front" Margin="8,0,0,0" />
+        <CheckBox x:Name="StartAtLogin" Content="Start at login" Margin="8,0,0,0" ToolTip.Tip="Starts in the system tray when you log in" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Spacing="12">
+      <Border Classes="card">
+        <StackPanel>
+          <DockPanel>
+            <ComboBox x:Name="TiltOutput" DockPanel.Dock="Right" Width="140" AutomationProperties.Name="Tilt does" />
+            <TextBlock Text="Tilt" Classes="heading" />
+          </DockPanel>
+          <Grid Margin="0,10,0,0" ColumnDefinitions="*,104,*" RowDefinitions="Auto,104,Auto">
+            <ContentControl x:Name="TiltUp" Grid.Column="1" Focusable="False" HorizontalContentAlignment="Stretch" />
+            <ContentControl x:Name="TiltLeft" Grid.Row="1" VerticalAlignment="Center" Focusable="False" HorizontalContentAlignment="Stretch" />
+            <local:TiltView x:Name="TiltPicture" Grid.Row="1" Grid.Column="1" Margin="2" />
+            <ContentControl x:Name="TiltRight" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Focusable="False" HorizontalContentAlignment="Stretch" />
+            <ContentControl x:Name="TiltDown" Grid.Row="2" Grid.Column="1" Focusable="False" HorizontalContentAlignment="Stretch" />
+          </Grid>
+          <DockPanel Margin="0,6,0,0">
+            <TextBlock Text="Dead zone" Width="76" Classes="note" />
+            <TextBlock x:Name="TiltZoneText" DockPanel.Dock="Right" Width="36" TextAlignment="Right" Classes="note" />
+            <Slider x:Name="TiltZone" Maximum="60" AutomationProperties.Name="Tilt dead zone, percent" />
+          </DockPanel>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <CheckBox x:Name="TiltReverseX" Content="Swap left/right" />
+            <CheckBox x:Name="TiltReverseY" Content="Swap up/down" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel>
+          <DockPanel>
+            <ComboBox x:Name="TwistOutput" DockPanel.Dock="Right" Width="140" AutomationProperties.Name="Twist does" />
+            <TextBlock Text="Twist" Classes="heading" />
+          </DockPanel>
+          <Grid Margin="0,10,0,0" ColumnDefinitions="*,104,*">
+            <ContentControl x:Name="TwistLeft" VerticalAlignment="Center" Focusable="False" HorizontalContentAlignment="Stretch" />
+            <local:TwistView x:Name="TwistPicture" Grid.Column="1" Height="78" Margin="2" />
+            <ContentControl x:Name="TwistRight" Grid.Column="2" VerticalAlignment="Center" Focusable="False" HorizontalContentAlignment="Stretch" />
+          </Grid>
+          <DockPanel Margin="0,6,0,0">
+            <TextBlock Text="Dead zone" Width="76" Classes="note" />
+            <TextBlock x:Name="TwistZoneText" DockPanel.Dock="Right" Width="36" TextAlignment="Right" Classes="note" />
+            <Slider x:Name="TwistZone" Maximum="60" AutomationProperties.Name="Twist dead zone, percent" />
+          </DockPanel>
+          <CheckBox x:Name="TwistReverse" Content="Swap left/right" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <Border Grid.Row="1" Grid.Column="2" Classes="card">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <CheckBox x:Name="Follow" DockPanel.Dock="Right" Content="Follow the device" IsChecked="True"
+                    ToolTip.Tip="Show the switch position the device is in" />
+          <TextBlock Text="Buttons" Classes="heading" Margin="0,0,20,0" />
+          <StackPanel x:Name="Switches" Orientation="Horizontal" />
+        </DockPanel>
+        <UniformGrid x:Name="Sets" Columns="2" Margin="-4,0" VerticalAlignment="Top" />
+      </DockPanel>
+    </Border>
+
+    <TextBlock x:Name="Problem" Grid.Row="2" Grid.ColumnSpan="3" Margin="2,12,2,0" TextWrapping="Wrap"
+               Foreground="{DynamicResource Caution}" IsVisible="False" />
+
+    <DockPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="2,12,2,0">
+      <TextBlock x:Name="Timing" DockPanel.Dock="Right" Classes="note" />
+      <Ellipse x:Name="StatusLight" Classes="status" Width="9" Height="9" Margin="0,0,8,0" />
+      <TextBlock x:Name="Status" VerticalAlignment="Center" />
+    </DockPanel>
+  </Grid>
+</Window>

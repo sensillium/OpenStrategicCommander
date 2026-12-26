@@ -1,0 +1,3 @@
+# Lets the person at the computer use a Strategic Commander, and lets the app create its virtual keyboard and controller.
+KERNEL=="hidraw*", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="0033", TAG+="uaccess"
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uaccess"

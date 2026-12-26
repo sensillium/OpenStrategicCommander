@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>strategic-commander</AssemblyName>
+    <RootNamespace>StratComm.App</RootNamespace>
+    <!-- The window is only ever made in code, so it needs no constructor without arguments. -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The settings file is the same on both systems. -->
+    <Compile Include="../StratComm.App/Settings.cs" Link="Settings.cs" />
+    <AvaloniaResource Include="strategic-commander.png" />
+    <ProjectReference Include="../StratComm.Core/StratComm.Core.csproj" />
+  </ItemGroup>
+</Project>
